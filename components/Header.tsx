@@ -5,11 +5,16 @@ import type { Locale } from '@/lib/i18n'
 import styles from './Header.module.css'
 
 /**
- * Where the Feedback button points. Empty until the form exists, in which case
- * the button renders disabled rather than linking nowhere. Paste the form's URL
- * here and it becomes a live link opening in a new tab.
+ * Where the Feedback button points, per language. Partial rather than a full
+ * Record so adding a locale to lib/i18n does not break the build here; a locale
+ * with no form of its own falls back to the English one.
  */
-const FEEDBACK_URL = ''
+const FEEDBACK_URLS: Partial<Record<Locale, string>> = {
+  en: 'https://forms.scholarsportal.info/form/borealis-readme-generator-feedba',
+  fr: 'https://forms.scholarsportal.info/fr/form/borealis-readme-generator-feedba',
+}
+
+const FEEDBACK_FALLBACK = FEEDBACK_URLS.en as string
 
 interface HeaderProps {
   locale?: Locale
@@ -20,6 +25,7 @@ interface HeaderProps {
 // control that acts on the README sits on one row.
 export default function Header({ locale = 'en', onLocaleChange }: HeaderProps) {
   const [dark, setDark] = useState<boolean | null>(null)
+  const feedbackUrl = FEEDBACK_URLS[locale] || FEEDBACK_FALLBACK
 
   useEffect(() => {
     const stored = localStorage.getItem('theme')
@@ -94,26 +100,16 @@ export default function Header({ locale = 'en', onLocaleChange }: HeaderProps) {
           </button>
         </div>
         <div className={styles.themeSegment}>
-          {FEEDBACK_URL ? (
-            <a
-              className={styles.themeBtn}
-              href={FEEDBACK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open the feedback form in a new tab"
-            >
-              Feedback <ExternalIcon />
-            </a>
-          ) : (
-            <button
-              type="button"
-              className={styles.themeBtn}
-              disabled
-              title="Feedback form coming soon"
-            >
-              Feedback Form
-            </button>
-          )}
+          <a
+            className={styles.themeBtn}
+            href={feedbackUrl}
+            hrefLang={locale}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open the feedback form in a new tab"
+          >
+            Feedback Form <ExternalIcon />
+          </a>
         </div>
       </div>
     </header>

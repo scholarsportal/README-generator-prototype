@@ -565,7 +565,7 @@ function App() {
           <div className={styles.busyCard}>
             <div className={styles.busySpinner} />
             <div className={styles.busyTitle}>Generating README…</div>
-            <div className={styles.busyNote}>{status.message}</div>
+            <div className={styles.busyNote}>Large dataset, please wait patiently</div>
           </div>
         </div>
       )}
