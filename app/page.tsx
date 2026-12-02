@@ -19,6 +19,12 @@ import Viewer from '@/components/Viewer/Viewer'
 import SaveArea from '@/components/SaveArea'
 import styles from './page.module.css'
 
+/**
+ * How long generation has to run before the overlay appears. Below this a
+ * dataset is done almost immediately and the overlay would only flicker.
+ */
+const BUSY_DELAY = 400
+
 /** The options panel's width in the two-panel layout, in pixels. */
 const SIDE_DEFAULT = 360
 const SIDE_MIN = 280
@@ -504,6 +510,19 @@ function App() {
     e.preventDefault()
   }
 
+  // Blocking overlay while generating, but only once it has been going long
+  // enough to be worth it: a small dataset finishes inside the delay and would
+  // otherwise flash a modal on screen and take it away again.
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!generating) {
+      setBusy(false)
+      return
+    }
+    const timer = setTimeout(() => setBusy(true), BUSY_DELAY)
+    return () => clearTimeout(timer)
+  }, [generating])
+
   function handleCopy() { navigator.clipboard.writeText(markdown) }
   function handleDownload(ext: 'md' | 'txt') {
     const mimeType = ext === 'md' ? 'text/markdown' : 'text/plain'
@@ -541,6 +560,15 @@ function App() {
   return (
     <div className={styles.app}>
       <Header locale={locale} onLocaleChange={setLocale} />
+      {busy && (
+        <div className={styles.busyOverlay} role="status" aria-live="polite" aria-busy="true">
+          <div className={styles.busyCard}>
+            <div className={styles.busySpinner} />
+            <div className={styles.busyTitle}>Generating README…</div>
+            <div className={styles.busyNote}>{status.message}</div>
+          </div>
+        </div>
+      )}
       {DEMO && (
         <DemoBanner
           onLoadDoi={handleDemoDoi}

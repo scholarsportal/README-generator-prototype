@@ -98,3 +98,76 @@
 .layoutSplit > :first-child {
   border-right: none;
 }
+
+/* ── generating overlay ───────────────────────────────────────────────────────
+   Appended by the generating-overlay patch. Covers the viewport while a README
+   is being generated, which on a large dataset means a request per tabular file
+   and can run for a while. Fixed and full-bleed, so it blocks the controls
+   underneath rather than only looking as though it does. */
+
+.busyOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(0, 0, 0, 0.42);
+  /* Nothing underneath should be reachable while this is up. */
+  cursor: progress;
+}
+
+.busyCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 340px;
+  padding: 1.5rem 1.75rem;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.26);
+}
+
+.busySpinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border-mid);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: busySpin 0.7s linear infinite;
+}
+
+/* Someone who has asked not to see motion gets a pulse instead of a spin. */
+@media (prefers-reduced-motion: reduce) {
+  .busySpinner {
+    animation: busyPulse 1.4s ease-in-out infinite;
+  }
+}
+
+.busyTitle {
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.busyNote {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+  /* The live status can name a file, and file names do not break on their own. */
+  overflow-wrap: anywhere;
+}
+
+@keyframes busySpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes busyPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}

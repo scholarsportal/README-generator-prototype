@@ -1085,3 +1085,68 @@
   top: auto;
   bottom: calc(100% + 8px);
 }
+
+/* ── file search ──────────────────────────────────────────────────────────────
+   Appended by the file-search patch. A thin row above the tree: deliberately
+   unobtrusive, since on a small dataset there is nothing to search for. */
+
+.fileSearchRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.fileSearch {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 22px 4px 8px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+}
+
+.fileSearch::placeholder {
+  color: var(--hint);
+  opacity: 1;
+}
+
+.fileSearch:focus {
+  outline: none;
+  border-color: var(--border-mid);
+}
+
+/* Inside the field's right-hand padding, so the row keeps one line. */
+.fileSearchClear {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--hint);
+  background: none;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.fileSearchClear:hover {
+  color: var(--text);
+}
+
+.fileSearchEmpty {
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--hint);
+  overflow-wrap: anywhere;
+}

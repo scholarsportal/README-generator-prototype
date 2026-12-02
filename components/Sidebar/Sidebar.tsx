@@ -12,6 +12,9 @@ import SectionTable from './SectionTable'
 import type { TreeNode } from '@/lib/types'
 import styles from './Sidebar.module.css'
 
+/** Past this many files in a dataset, folders in the tree start collapsed. */
+const COLLAPSE_THRESHOLD = 30
+
 /**
  * What each section's info tooltip says, keyed by the label it sits beside.
  * Rewording one is a single line here; nothing else needs touching.
@@ -92,6 +95,15 @@ export default function Sidebar({
   tableEdits, onTableEditChange, onNeedVariables,
 }: SidebarProps) {
   const tree = files.length ? buildTree(files) : null
+
+  // Search over the tree. It changes what is shown and nothing else: ticks are
+  // never touched, so a search cannot quietly drop a file from the README.
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  // A few hundred expanded rows is not something anyone can read, so a large
+  // dataset starts collapsed.
+  const collapseByDefault = files.length >= COLLAPSE_THRESHOLD
+  const anyMatch = !q || !tree || subtreeMatches(tree, q)
   const canGenerate = !!meta && selectedIds.size > 0 && !generating
 
   const allMinChecked = PINK_SECTIONS.every((s) => sections.includes(s))
@@ -390,8 +402,34 @@ export default function Sidebar({
               )}
             </div>
 
+            <div className={styles.fileSearchRow}>
+              <input
+                type="text"
+                className={styles.fileSearch}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search files and folders"
+                aria-label="Search files and folders"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className={styles.fileSearchClear}
+                  onClick={() => setQuery('')}
+                  aria-label="Clear the file search"
+                  title="Clear"
+                >
+                  &times;
+                </button>
+              )}
+            </div>
+
             <div className={styles.fileTreeWrap}>
-              <div className={styles.fileTree}>
+              {/* Keyed so switching version does not leave folders remembering
+                  an open state that belonged to a different dataset. */}
+              <div className={styles.fileTree} key={`${version}:${files.length}`}>
                 {/* Select-all row */}
                 <div className={`${styles.fileRow} ${styles.fileRowSelectAll}`}>
                   <div className={styles.cbColHeader}>
@@ -428,7 +466,16 @@ export default function Sidebar({
                   onToggleVariable={onToggleVariable}
                   depth={0}
                   pathPrefix=""
+                  query={q}
+                  defaultOpen={!collapseByDefault}
+                  showAll={false}
                 />
+
+                {!anyMatch && (
+                  <div className={styles.fileSearchEmpty}>
+                    Nothing matches &ldquo;{query.trim()}&rdquo;.
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -715,42 +762,76 @@ function SectionRow({
 
 // ── File tree ─────────────────────────────────────────────────────────────────
 
-function TreeLevel({ node, files, selectedIds, variableIds, onToggleFile, onToggleVariable, depth, pathPrefix }: {
+/** Whether a file's own name matches the search. */
+function fileMatches(file: DataFile, q: string): boolean {
+  return file.name.toLowerCase().includes(q)
+}
+
+/**
+ * Whether anything in this subtree matches — a file name, or a folder name at
+ * any depth. A folder's own name counts, so typing a folder name finds it.
+ */
+function subtreeMatches(node: TreeNode, q: string): boolean {
+  if (node.files.some((f) => fileMatches(f, q))) return true
+  return Object.entries(node.dirs).some(
+    ([name, child]) => name.toLowerCase().includes(q) || subtreeMatches(child, q)
+  )
+}
+
+function TreeLevel({ node, files, selectedIds, variableIds, onToggleFile, onToggleVariable, depth, pathPrefix, query, defaultOpen, showAll }: {
   node: TreeNode; files: DataFile[]; selectedIds: Set<number>; variableIds: Set<number>
   onToggleFile: (id: number, checked: boolean) => void
   onToggleVariable: (id: number, checked: boolean) => void
   depth: number
   pathPrefix: string
+  /** Lowercased search text, empty when not searching. */
+  query: string
+  /** Whether folders at this level start open. */
+  defaultOpen: boolean
+  /** True when an ancestor folder's name matched, so everything below shows. */
+  showAll: boolean
 }) {
   return (
     <>
       {/* folders first, the way every file browser orders them */}
-      {Object.entries(node.dirs).map(([dirName, child]) => (
-        <FolderNode
-          key={dirName}
-          name={dirName}
-          fullPath={pathPrefix ? `${pathPrefix}/${dirName}` : dirName}
-          node={child}
-          files={files}
-          selectedIds={selectedIds}
-          variableIds={variableIds}
-          onToggleFile={onToggleFile}
-          onToggleVariable={onToggleVariable}
-          depth={depth}
-          pathPrefix={pathPrefix ? `${pathPrefix}/${dirName}` : dirName}
-        />
-      ))}
-      {node.files.map((f) => (
-        <FileItem
-          key={f.id}
-          file={f}
-          depth={depth}
-          checked={selectedIds.has(f.id)}
-          varChecked={variableIds.has(f.id)}
-          onToggleFile={onToggleFile}
-          onToggleVariable={onToggleVariable}
-        />
-      ))}
+      {Object.entries(node.dirs).map(([dirName, child]) => {
+        const nameHit = !!query && dirName.toLowerCase().includes(query)
+        // While searching, a folder with no match in it and none in its own
+        // name is not rendered at all.
+        if (query && !showAll && !nameHit && !subtreeMatches(child, query)) return null
+        return (
+          <FolderNode
+            key={dirName}
+            name={dirName}
+            fullPath={pathPrefix ? `${pathPrefix}/${dirName}` : dirName}
+            node={child}
+            files={files}
+            selectedIds={selectedIds}
+            variableIds={variableIds}
+            onToggleFile={onToggleFile}
+            onToggleVariable={onToggleVariable}
+            depth={depth}
+            pathPrefix={pathPrefix ? `${pathPrefix}/${dirName}` : dirName}
+            query={query}
+            defaultOpen={defaultOpen}
+            showAll={showAll || nameHit}
+          />
+        )
+      })}
+      {node.files.map((f) => {
+        if (query && !showAll && !fileMatches(f, query)) return null
+        return (
+          <FileItem
+            key={f.id}
+            file={f}
+            depth={depth}
+            checked={selectedIds.has(f.id)}
+            varChecked={variableIds.has(f.id)}
+            onToggleFile={onToggleFile}
+            onToggleVariable={onToggleVariable}
+          />
+        )
+      })}
     </>
   )
 }
@@ -875,15 +956,23 @@ function SectionInfo({ label }: { label: string }) {
   )
 }
 
-function FolderNode({ name, fullPath, node, files, selectedIds, variableIds, onToggleFile, onToggleVariable, depth, pathPrefix }: {
+function FolderNode({ name, fullPath, node, files, selectedIds, variableIds, onToggleFile, onToggleVariable, depth, pathPrefix, query, defaultOpen, showAll }: {
   name: string; fullPath: string; node: TreeNode; files: DataFile[]
   selectedIds: Set<number>; variableIds: Set<number>
   onToggleFile: (id: number, checked: boolean) => void
   onToggleVariable: (id: number, checked: boolean) => void
   depth: number
   pathPrefix: string
+  query: string
+  defaultOpen: boolean
+  showAll: boolean
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(defaultOpen)
+  // Any folder still rendered during a search either holds a match or matched
+  // by name, so it opens itself — otherwise the match would sit inside a shut
+  // folder and look like no result at all. What was opened by hand is kept in
+  // `open` and comes back when the box is cleared.
+  const openNow = query ? true : open
 
   function collectFileIds(n: TreeNode): number[] {
     return [...n.files.map((f) => f.id), ...Object.values(n.dirs).flatMap(collectFileIds)]
@@ -928,10 +1017,10 @@ function FolderNode({ name, fullPath, node, files, selectedIds, variableIds, onT
         <button
           className={styles.folderToggle}
           onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-label={`${open ? 'Collapse' : 'Expand'} ${fullPath}`}
+          aria-expanded={openNow}
+          aria-label={`${openNow ? 'Collapse' : 'Expand'} ${fullPath}`}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" style={{ transform: openNow ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .15s' }}>
             <path d="M3 2L7 5L3 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
@@ -941,7 +1030,7 @@ function FolderNode({ name, fullPath, node, files, selectedIds, variableIds, onT
         <span className={styles.folderName} title={fullPath}>{name}</span>
         <span className={styles.lockCol} />
       </div>
-      {open && (
+      {openNow && (
         <TreeLevel
           node={node}
           files={files}
@@ -951,6 +1040,9 @@ function FolderNode({ name, fullPath, node, files, selectedIds, variableIds, onT
           onToggleVariable={onToggleVariable}
           depth={depth + 1}
           pathPrefix={pathPrefix}
+          query={query}
+          defaultOpen={defaultOpen}
+          showAll={showAll}
         />
       )}
     </>

@@ -256,3 +256,18 @@
     color: #ffb4ab;
   }
 }
+
+/* ── demo note ────────────────────────────────────────────────────────────────
+   Appended by the banner-note patch. The bar wraps so the note can drop to its
+   own line on a narrow window rather than squeezing the DOI field, which has
+   margin-left: auto and would otherwise lose its room first. */
+
+.bar {
+  flex-wrap: wrap;
+}
+
+.note {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--hint, #544f49);
+}

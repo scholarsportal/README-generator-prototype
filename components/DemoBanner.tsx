@@ -92,6 +92,9 @@ export default function DemoBanner({
     <div className={styles.bar}>
       <span className={styles.tag}>Demo</span>
       <span className={styles.text}>Mock Dataset</span>
+      <span className={styles.note}>
+        (Note: for the purposes of testing the tool, only public datasets can be loaded)
+      </span>
 
       {onLoadDoi && (
         <form className={styles.doiForm} onSubmit={submit}>
